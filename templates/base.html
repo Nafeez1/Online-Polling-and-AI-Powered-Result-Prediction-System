@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}PollInsight{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { colors: { brand: { 50:'#eff6ff',500:'#3b82f6',600:'#2563eb',700:'#1d4ed8' } } } }
+    }
+  </script>
+  <style>
+    .toast { animation: fadeIn .3s ease; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+    .spinner { border-top-color: #3b82f6; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <nav class="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 flex items-center justify-between h-14">
+      <a href="/" class="flex items-center gap-2 font-bold text-blue-600 text-lg">
+        📊 PollInsight
+      </a>
+      <div class="flex items-center gap-4 text-sm">
+        <a href="/polls" class="hover:text-blue-600 transition">Polls</a>
+        {% if current_user.is_authenticated %}
+          {% if current_user.is_admin %}
+            <a href="/dashboard" class="hover:text-blue-600 transition">Admin</a>
+          {% else %}
+            <a href="/dashboard" class="hover:text-blue-600 transition">Dashboard</a>
+          {% endif %}
+          <a href="/chatbot" class="hover:text-blue-600 transition">AI Chat</a>
+          <a href="/profile" class="hover:text-blue-600 transition">{{ current_user.name }}</a>
+          <button onclick="logout()" class="text-red-500 hover:text-red-700">Logout</button>
+        {% else %}
+          <a href="/login" class="hover:text-blue-600 transition">Login</a>
+          <a href="/register" class="bg-blue-600 text-white px-3 py-1 rounded-lg hover:bg-blue-700 transition">Sign Up</a>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+
+  <!-- Toast container -->
+  <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-2"></div>
+
+  <main class="flex-1 max-w-6xl mx-auto w-full px-4 py-8">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="bg-white border-t border-gray-200 text-center text-xs text-gray-400 py-4">
+    PollInsight © 2025 — AI-powered polling platform
+  </footer>
+
+  <script>
+    function showToast(msg, type='info') {
+      const colors = { success:'bg-green-500', error:'bg-red-500', info:'bg-blue-500', warning:'bg-yellow-500' };
+      const t = document.createElement('div');
+      t.className = `toast text-white text-sm px-4 py-2 rounded-lg shadow-lg ${colors[type]||colors.info}`;
+      t.textContent = msg;
+      document.getElementById('toast-container').appendChild(t);
+      setTimeout(() => t.remove(), 3500);
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method:'POST' });
+      window.location.href = '/login';
+    }
+
+    async function apiFetch(url, options={}) {
+      const defaults = { headers: { 'Content-Type': 'application/json' } };
+      const res = await fetch(url, { ...defaults, ...options });
+      const data = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, data };
+    }
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

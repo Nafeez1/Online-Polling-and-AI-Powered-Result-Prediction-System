@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}ML Models — Admin{% endblock %}
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-bold">ML Models</h1>
+  <button id="train-btn" onclick="trainModels()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition">Train Models</button>
+</div>
+
+<div id="ml-content">
+  <div class="flex justify-center py-12"><div class="spinner w-8 h-8 rounded-full border-4 border-gray-200"></div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadModels() {
+  const { ok, data } = await apiFetch('/api/ml/comparison');
+  const box = document.getElementById('ml-content');
+  if (!ok) {
+    box.innerHTML = '<div class="bg-yellow-50 border border-yellow-200 rounded-xl p-5 text-sm text-yellow-800">No models trained yet. Run <code>python scripts/generate_dataset.py</code> first, then click "Train Models".</div>';
+    return;
+  }
+  const { models, best_model } = data.data;
+  const metrics = ['accuracy','precision','recall','f1_score','roc_auc'];
+  const metricLabel = { accuracy:'Accuracy', precision:'Precision', recall:'Recall', f1_score:'F1 Score', roc_auc:'ROC-AUC' };
+
+  box.innerHTML = `
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+      ${models.map(m => `
+        <div class="bg-white border ${m.model_name===best_model?'border-blue-400':'border-gray-200'} rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-semibold">${m.model_name.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())}</h2>
+            ${m.model_name===best_model?'<span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">Best</span>':''}
+          </div>
+          ${metrics.map(k => m[k] != null ? `
+            <div class="flex justify-between text-sm py-1.5 border-b border-gray-100 last:border-0">
+              <span class="text-gray-500">${metricLabel[k]}</span>
+              <span class="font-medium">${(m[k]*100).toFixed(1)}%</span>
+            </div>
+          ` : '').join('')}
+          <div class="flex justify-between text-sm py-1.5 border-b border-gray-100">
+            <span class="text-gray-500">Training Time</span>
+            <span>${m.training_time_seconds}s</span>
+          </div>
+          <div class="flex justify-between text-sm py-1.5">
+            <span class="text-gray-500">Dataset</span>
+            <span>${m.dataset_size} rows</span>
+          </div>
+          ${m.feature_importances && Object.keys(m.feature_importances).length ? `
+            <div class="mt-4">
+              <p class="text-xs font-medium text-gray-500 mb-2">Top Features</p>
+              ${Object.entries(m.feature_importances).slice(0,5).map(([f,v])=>`
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="text-xs text-gray-600 w-36 truncate">${f}</span>
+                  <div class="flex-1 bg-gray-100 rounded-full h-2"><div class="h-2 bg-blue-400 rounded-full" style="width:${(v*100).toFixed(1)}%"></div></div>
+                  <span class="text-xs text-gray-400">${(v*100).toFixed(1)}%</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `).join('')}
+    </div>
+    <p class="text-xs text-gray-400">All metrics computed from actual training run — nothing is hardcoded.</p>
+  `;
+}
+
+async function trainModels() {
+  const btn = document.getElementById('train-btn');
+  btn.disabled = true; btn.textContent = 'Training… (this may take a minute)';
+  showToast('Training started…', 'info');
+  const { ok, data } = await apiFetch('/api/ml/train', { method: 'POST' });
+  btn.disabled = false; btn.textContent = 'Train Models';
+  if (ok) { showToast('Training complete!', 'success'); loadModels(); }
+  else showToast(data?.error || 'Training failed', 'error');
+}
+
+loadModels();
+</script>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Poll — PollInsight{% endblock %}
+{% block content %}
+<div id="poll-container" class="max-w-2xl mx-auto">
+  <div class="flex justify-center py-16">
+    <div class="spinner w-8 h-8 rounded-full border-4 border-gray-200"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const POLL_ID = {{ poll_id }};
+
+async function loadPoll() {
+  const { ok, data } = await apiFetch(`/api/polls/${POLL_ID}`);
+  if (!ok) { document.getElementById('poll-container').innerHTML = '<p class="text-red-500 text-center">Poll not found.</p>'; return; }
+  const poll = data.data;
+  renderPoll(poll);
+}
+
+function renderPoll(poll) {
+  const open = poll.is_open;
+  const voted = poll.user_has_voted;
+  const container = document.getElementById('poll-container');
+
+  const statusColor = { active:'text-green-600', closed:'text-red-500', draft:'text-gray-400' };
+  const optionsHtml = poll.options.map(opt => `
+    <label class="flex items-center gap-3 p-4 border border-gray-200 rounded-xl cursor-pointer hover:bg-blue-50 transition has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+      <input type="radio" name="vote-option" value="${opt.id}" class="accent-blue-600" ${voted||!open?'disabled':''} />
+      <span class="text-sm font-medium text-gray-800">${opt.option_text}</span>
+    </label>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="mb-4">
+      <a href="/polls" class="text-sm text-blue-600 hover:underline">← Back to Polls</a>
+    </div>
+    <div class="bg-white border border-gray-200 rounded-2xl p-6">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-medium text-blue-500 uppercase">${poll.category||'General'}</span>
+        <span class="text-xs font-semibold ${statusColor[poll.status]||''}">${poll.status.toUpperCase()}</span>
+      </div>
+      <h1 class="text-2xl font-bold text-gray-900 mb-1">${poll.title}</h1>
+      ${poll.description ? `<p class="text-gray-500 text-sm mb-4">${poll.description}</p>` : ''}
+      <p class="text-gray-700 font-medium mb-5">${poll.question}</p>
+
+      <form id="vote-form" class="space-y-3">
+        ${optionsHtml}
+        ${open && !voted ? `<button type="submit" class="w-full mt-4 bg-blue-600 text-white py-2.5 rounded-xl font-medium hover:bg-blue-700 transition">Cast Vote</button>` : ''}
+        ${voted ? `<p class="text-center text-sm text-green-600 font-medium mt-2">✓ You have already voted</p>` : ''}
+        ${!open && !voted ? `<p class="text-center text-sm text-gray-400 mt-2">This poll is not accepting votes</p>` : ''}
+      </form>
+
+      <div class="mt-5 pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-400">
+        <span>${poll.total_votes} total votes</span>
+        <a href="/polls/${POLL_ID}/results" class="text-blue-600 hover:underline text-xs">View results →</a>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('vote-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const selected = document.querySelector('input[name="vote-option"]:checked');
+    if (!selected) { showToast('Please select an option', 'warning'); return; }
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true; btn.textContent = 'Submitting…';
+    const { ok, data } = await apiFetch(`/api/polls/${POLL_ID}/vote`, {
+      method: 'POST',
+      body: JSON.stringify({ option_id: parseInt(selected.value) })
+    });
+    if (ok) {
+      showToast('Vote cast successfully!', 'success');
+      setTimeout(() => window.location.href = `/polls/${POLL_ID}/results`, 800);
+    } else if (data?.error?.includes('not authenticated') || data?.error?.includes('login')) {
+      showToast('Please log in to vote', 'warning');
+      setTimeout(() => window.location.href = '/login', 1000);
+    } else {
+      showToast(data?.error || 'Failed to cast vote', 'error');
+      btn.disabled = false; btn.textContent = 'Cast Vote';
+    }
+  });
+}
+
+loadPoll();
+</script>
+{% endblock %}

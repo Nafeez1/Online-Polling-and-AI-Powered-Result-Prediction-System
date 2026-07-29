@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Analytics — Admin{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-6">Analytics</h1>
+
+<div class="mb-4 flex items-center gap-3">
+  <label class="text-sm text-gray-600">Poll:</label>
+  <select id="poll-select" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+    <option value="">Select a poll…</option>
+  </select>
+</div>
+
+<div id="analytics-content">
+  <p class="text-gray-400 text-sm">Select a poll above to view analytics.</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async () => {
+  const { data } = await apiFetch('/api/polls?per_page=100');
+  const polls = data?.data?.polls || [];
+  const sel = document.getElementById('poll-select');
+  polls.forEach(p => { const o = document.createElement('option'); o.value=p.id; o.textContent=p.title; sel.appendChild(o); });
+  sel.addEventListener('change', () => { if (sel.value) loadAnalytics(sel.value); });
+})();
+
+async function loadAnalytics(pollId) {
+  document.getElementById('analytics-content').innerHTML = '<div class="flex justify-center py-8"><div class="spinner w-8 h-8 rounded-full border-4 border-gray-200"></div></div>';
+  const { ok, data } = await apiFetch(`/api/analytics/polls/${pollId}`);
+  if (!ok) { document.getElementById('analytics-content').innerHTML = '<p class="text-red-500">Failed to load analytics.</p>'; return; }
+  const d = data.data;
+  const results = d.results || [];
+  const maxV = Math.max(...results.map(r=>r.vote_count), 1);
+
+  const resultsBars = results.map(r => `
+    <div class="mb-3">
+      <div class="flex justify-between text-sm mb-1">
+        <span class="font-medium">${r.option_text}</span>
+        <span class="text-gray-500">${r.vote_count} (${r.percentage}%)</span>
+      </div>
+      <div class="w-full bg-gray-100 rounded-full h-3">
+        <div class="h-3 rounded-full bg-blue-500" style="width:${r.percentage}%"></div>
+      </div>
+    </div>
+  `).join('');
+
+  const ageDist = (d.demographics?.age_group || []).map(g => `<div class="flex justify-between text-sm py-1 border-b border-gray-100 last:border-0"><span>${g.group}</span><span class="text-gray-500">${g.count}</span></div>`).join('');
+  const genderDist = (d.demographics?.gender || []).map(g => `<div class="flex justify-between text-sm py-1 border-b border-gray-100 last:border-0"><span>${g.group}</span><span class="text-gray-500">${g.count}</span></div>`).join('');
+
+  document.getElementById('analytics-content').innerHTML = `
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="bg-white border border-gray-200 rounded-2xl p-5">
+        <h2 class="font-semibold mb-4">Vote Distribution</h2>
+        ${resultsBars || '<p class="text-gray-400 text-sm">No votes yet.</p>'}
+      </div>
+      <div class="bg-white border border-gray-200 rounded-2xl p-5">
+        <h2 class="font-semibold mb-4">Demographics</h2>
+        <p class="text-xs text-gray-400 mb-2 italic">Age Group</p>
+        ${ageDist || '<p class="text-sm text-gray-400">No data</p>'}
+        <p class="text-xs text-gray-400 mt-3 mb-2 italic">Gender</p>
+        ${genderDist || '<p class="text-sm text-gray-400">No data</p>'}
+      </div>
+    </div>
+  `;
+}
+</script>
+{% endblock %}

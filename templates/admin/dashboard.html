@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — PollInsight{% endblock %}
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-bold">Admin Dashboard</h1>
+  <div class="flex gap-2 text-sm">
+    <a href="/admin/polls" class="border border-gray-300 px-3 py-1.5 rounded-lg hover:bg-gray-50">Manage Polls</a>
+    <a href="/admin/analytics" class="border border-gray-300 px-3 py-1.5 rounded-lg hover:bg-gray-50">Analytics</a>
+    <a href="/admin/ml" class="border border-gray-300 px-3 py-1.5 rounded-lg hover:bg-gray-50">ML Models</a>
+    <a href="/admin/audit-logs" class="border border-gray-300 px-3 py-1.5 rounded-lg hover:bg-gray-50">Audit Logs</a>
+  </div>
+</div>
+
+<!-- Stats -->
+<div id="stats" class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+  <div class="col-span-full flex justify-center py-6"><div class="spinner w-8 h-8 rounded-full border-4 border-gray-200"></div></div>
+</div>
+
+<!-- Charts row -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+  <div class="bg-white border border-gray-200 rounded-2xl p-5">
+    <h2 class="font-semibold mb-4 text-gray-800">Votes Over Time (last 14 days)</h2>
+    <div id="vote-chart" class="flex items-end gap-1 h-32"></div>
+  </div>
+  <div class="bg-white border border-gray-200 rounded-2xl p-5">
+    <h2 class="font-semibold mb-4 text-gray-800">Best Model Performance</h2>
+    <div id="model-info" class="text-sm text-gray-600">Loading…</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async () => {
+  const { ok, data } = await apiFetch('/api/analytics/dashboard');
+  if (!ok) { document.getElementById('stats').innerHTML = '<p class="text-red-500 col-span-full">Failed to load dashboard data.</p>'; return; }
+  const d = data.data;
+
+  const statItems = [
+    { label: 'Total Polls', value: d.total_polls },
+    { label: 'Active', value: d.active_polls },
+    { label: 'Closed', value: d.closed_polls },
+    { label: 'Total Votes', value: d.total_votes },
+    { label: 'Users', value: d.total_users },
+  ];
+  document.getElementById('stats').innerHTML = statItems.map(s => `
+    <div class="bg-white border border-gray-200 rounded-2xl p-5 text-center">
+      <div class="text-3xl font-bold text-blue-600">${s.value}</div>
+      <div class="text-xs text-gray-500 mt-1">${s.label}</div>
+    </div>
+  `).join('');
+
+  // Simple bar chart for votes over time
+  const timeline = d.votes_over_time || [];
+  const maxC = Math.max(...timeline.map(r => r.count), 1);
+  const chartBox = document.getElementById('vote-chart');
+  if (!timeline.length) {
+    chartBox.innerHTML = '<p class="text-xs text-gray-400">No vote data yet.</p>';
+  } else {
+    chartBox.innerHTML = timeline.map(r => {
+      const pct = Math.round((r.count / maxC) * 100);
+      return `
+        <div class="flex flex-col items-center flex-1 gap-1">
+          <span class="text-xs text-gray-500">${r.count}</span>
+          <div class="w-full bg-blue-500 rounded-sm" style="height:${Math.max(pct,4)}%"></div>
+          <span class="text-xs text-gray-400 rotate-45 origin-left truncate">${r.date.slice(5)}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Best model
+  const m = d.best_model;
+  const mBox = document.getElementById('model-info');
+  if (!m) {
+    mBox.innerHTML = '<p class="text-gray-400">No models trained yet. <a href="/admin/ml" class="text-blue-600 hover:underline">Train now →</a></p>';
+  } else {
+    mBox.innerHTML = `
+      <div class="space-y-2">
+        <div class="flex justify-between"><span class="text-gray-500">Model</span><span class="font-medium">${m.model_name}</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">Accuracy</span><span class="font-medium">${(m.accuracy*100).toFixed(1)}%</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">F1 Score</span><span>${(m.f1_score*100).toFixed(1)}%</span></div>
+        <div class="flex justify-between"><span class="text-gray-500">Dataset</span><span>${m.dataset_size} rows</span></div>
+      </div>
+      <a href="/admin/ml" class="text-xs text-blue-600 hover:underline mt-3 inline-block">View all models →</a>
+    `;
+  }
+})();
+</script>
+{% endblock %}

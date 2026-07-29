@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs — Admin{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-6">Audit Logs</h1>
+<div id="logs-table" class="bg-white border border-gray-200 rounded-2xl overflow-hidden">
+  <div class="flex justify-center py-12"><div class="spinner w-8 h-8 rounded-full border-4 border-gray-200"></div></div>
+</div>
+<div id="pagination" class="flex justify-center gap-2 mt-4"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let page = 1;
+
+async function loadLogs(p=1) {
+  page = p;
+  const { ok, data } = await apiFetch(`/api/admin/audit-logs?page=${p}&per_page=25`);
+  const box = document.getElementById('logs-table');
+  const logs = data?.data?.logs || [];
+  if (!logs.length) { box.innerHTML = '<p class="text-center text-gray-400 py-8">No audit logs found.</p>'; return; }
+
+  box.innerHTML = `
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+        <tr>
+          <th class="px-4 py-3 text-left">Timestamp</th>
+          <th class="px-4 py-3 text-left">Action</th>
+          <th class="px-4 py-3 text-left">Description</th>
+          <th class="px-4 py-3 text-left">User</th>
+          <th class="px-4 py-3 text-left">IP</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100">
+        ${logs.map(l => `
+          <tr class="hover:bg-gray-50">
+            <td class="px-4 py-2.5 text-gray-400 whitespace-nowrap">${new Date(l.timestamp).toLocaleString()}</td>
+            <td class="px-4 py-2.5"><span class="bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-xs font-mono">${l.action}</span></td>
+            <td class="px-4 py-2.5 text-gray-600 max-w-xs truncate">${l.description||'—'}</td>
+            <td class="px-4 py-2.5 text-gray-500">${l.user_id||'—'}</td>
+            <td class="px-4 py-2.5 text-gray-400">${l.ip_address||'—'}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+
+  const total = data?.data?.pages || 1;
+  const pag = document.getElementById('pagination');
+  if (total <= 1) { pag.innerHTML=''; return; }
+  pag.innerHTML = Array.from({length:total},(_,i)=>i+1).map(p =>
+    `<button onclick="loadLogs(${p})" class="px-3 py-1 rounded-lg text-sm border ${p===page?'bg-blue-600 text-white border-blue-600':'border-gray-300 hover:bg-gray-50'}">${p}</button>`
+  ).join('');
+}
+
+loadLogs();
+</script>
+{% endblock %}

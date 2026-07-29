@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}AI Chat — PollInsight{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto flex flex-col" style="height:calc(100vh - 180px)">
+  <div class="flex items-center justify-between mb-4">
+    <h1 class="text-xl font-bold">PollInsight AI</h1>
+    <div class="flex items-center gap-2">
+      <label class="text-xs text-gray-500">Poll context:</label>
+      <select id="poll-select" class="border border-gray-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <option value="">General</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="chat-messages" class="flex-1 overflow-y-auto bg-white border border-gray-200 rounded-2xl p-4 space-y-3 mb-4">
+    <div class="flex gap-3">
+      <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-sm flex-shrink-0">AI</div>
+      <div class="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-700 max-w-[85%]">
+        Hi! I'm PollInsight AI. Ask me anything about the polls — results, trends, predictions. Select a poll above for specific context.
+      </div>
+    </div>
+  </div>
+
+  <form id="chat-form" class="flex gap-2">
+    <input id="chat-input" type="text" placeholder="Ask about any poll…"
+      class="flex-1 border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+    <button type="submit" class="bg-blue-600 text-white px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-blue-700 transition">Send</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let pollId = null;
+
+(async () => {
+  const { data } = await apiFetch('/api/polls?per_page=50');
+  const polls = data?.data?.polls || [];
+  const sel = document.getElementById('poll-select');
+  polls.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p.id; opt.textContent = p.title;
+    sel.appendChild(opt);
+  });
+  sel.addEventListener('change', () => { pollId = sel.value || null; });
+})();
+
+function addMessage(text, isUser) {
+  const box = document.getElementById('chat-messages');
+  const wrap = document.createElement('div');
+  wrap.className = 'flex gap-3' + (isUser ? ' flex-row-reverse' : '');
+  const avatar = document.createElement('div');
+  avatar.className = `w-8 h-8 rounded-full flex items-center justify-center text-white text-xs flex-shrink-0 ${isUser ? 'bg-gray-500' : 'bg-blue-600'}`;
+  avatar.textContent = isUser ? 'You' : 'AI';
+  const bubble = document.createElement('div');
+  bubble.className = `border rounded-xl px-4 py-2.5 text-sm max-w-[85%] whitespace-pre-wrap ${isUser ? 'bg-blue-600 text-white border-blue-600' : 'bg-gray-50 border-gray-200 text-gray-700'}`;
+  bubble.textContent = text;
+  wrap.appendChild(avatar); wrap.appendChild(bubble);
+  box.appendChild(wrap);
+  box.scrollTop = box.scrollHeight;
+}
+
+document.getElementById('chat-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+  addMessage(msg, true);
+
+  // Typing indicator
+  const typing = document.createElement('div');
+  typing.id = 'typing';
+  typing.className = 'flex gap-3';
+  typing.innerHTML = '<div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs flex-shrink-0">AI</div><div class="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-400">Thinking…</div>';
+  document.getElementById('chat-messages').appendChild(typing);
+  document.getElementById('chat-messages').scrollTop = 9999;
+
+  const { ok, data } = await apiFetch('/api/ai/chat', {
+    method: 'POST',
+    body: JSON.stringify({ message: msg, poll_id: pollId ? parseInt(pollId) : null })
+  });
+  typing.remove();
+
+  if (ok) addMessage(data.data?.reply || '…', false);
+  else addMessage('Sorry, I could not process that right now.', false);
+});
+</script>
+{% endblock %}

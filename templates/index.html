@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}PollInsight — Home{% endblock %}
+{% block content %}
+<div class="text-center py-16">
+  <h1 class="text-4xl font-bold text-gray-900 mb-4">AI-Powered Polling Platform</h1>
+  <p class="text-lg text-gray-500 mb-8 max-w-xl mx-auto">
+    Vote on live polls, explore ML predictions, and get AI-generated insights from real polling data.
+  </p>
+  <div class="flex justify-center gap-4">
+    <a href="/polls" class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition font-medium">Browse Polls</a>
+    {% if not current_user.is_authenticated %}
+      <a href="/register" class="border border-blue-600 text-blue-600 px-6 py-3 rounded-lg hover:bg-blue-50 transition font-medium">Create Account</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Stats row (loaded dynamically for admins) -->
+<div id="stats-row" class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8"></div>
+
+<!-- Featured polls -->
+<section class="mt-12">
+  <h2 class="text-xl font-semibold mb-4">Active Polls</h2>
+  <div id="featured-polls" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="col-span-full text-center text-gray-400 py-8">Loading polls…</div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async () => {
+  const { data } = await apiFetch('/api/polls?status=active&per_page=6');
+  const container = document.getElementById('featured-polls');
+  const polls = data?.data?.polls || [];
+  if (!polls.length) {
+    container.innerHTML = '<div class="col-span-full text-center text-gray-400 py-8">No active polls right now.</div>';
+    return;
+  }
+  container.innerHTML = polls.map(p => `
+    <a href="/polls/${p.id}" class="bg-white border border-gray-200 rounded-xl p-5 hover:shadow-md transition block">
+      <span class="text-xs font-medium text-blue-500 uppercase tracking-wide">${p.category || 'General'}</span>
+      <h3 class="font-semibold mt-1 mb-2 text-gray-900">${p.title}</h3>
+      <p class="text-sm text-gray-500 line-clamp-2">${p.question}</p>
+      <div class="mt-3 flex items-center justify-between text-xs text-gray-400">
+        <span>${p.total_votes} votes</span>
+        <span class="bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Active</span>
+      </div>
+    </a>
+  `).join('');
+})();
+</script>
+{% endblock %}

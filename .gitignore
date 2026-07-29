@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environment
+venv/
+env/
+.venv/
+
+# Environment variables — never commit real secrets
+.env
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# ML models and data (large binary files)
+models/
+data/
+
+# Uploads
+uploads/
+
+# Flask migrations (keep structure, ignore compiled)
+# migrations/versions/*.py  ← keep these
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

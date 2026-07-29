@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Register — PollInsight{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto mt-10">
+  <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
+    <h1 class="text-2xl font-bold text-gray-900 mb-6 text-center">Create an account</h1>
+    <form id="reg-form" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+        <input type="text" id="name" required placeholder="Alex Smith"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+        <input type="email" id="email" required placeholder="you@example.com"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+        <input type="password" id="password" required placeholder="min 8 characters"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
+        <input type="password" id="confirm" required placeholder="••••••••"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      <!-- Demographics (optional) -->
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-xs font-medium text-gray-600 mb-1">Age Group</label>
+          <select id="age_group" class="w-full border border-gray-300 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">—</option>
+            <option>18-24</option><option>25-34</option><option>35-44</option><option>45+</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 mb-1">Gender</label>
+          <select id="gender" class="w-full border border-gray-300 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">—</option>
+            <option>male</option><option>female</option><option>other</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 mb-1">Location</label>
+          <select id="location" class="w-full border border-gray-300 rounded-lg px-2 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">—</option>
+            <option>Urban</option><option>Suburban</option><option>Rural</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit"
+        class="w-full bg-blue-600 text-white py-2 rounded-lg font-medium hover:bg-blue-700 transition">
+        Create Account
+      </button>
+    </form>
+    <p class="text-center text-sm text-gray-500 mt-4">
+      Already have an account? <a href="/login" class="text-blue-600 hover:underline">Sign in</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('reg-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button[type=submit]');
+  btn.disabled = true; btn.textContent = 'Creating account…';
+  const payload = {
+    name: document.getElementById('name').value,
+    email: document.getElementById('email').value,
+    password: document.getElementById('password').value,
+    confirm_password: document.getElementById('confirm').value,
+    age_group: document.getElementById('age_group').value || null,
+    gender: document.getElementById('gender').value || null,
+    location: document.getElementById('location').value || null,
+  };
+  const { ok, data } = await apiFetch('/api/auth/register', { method:'POST', body: JSON.stringify(payload) });
+  if (ok) {
+    showToast('Account created! Redirecting…', 'success');
+    setTimeout(() => window.location.href = '/login', 800);
+  } else {
+    showToast(data?.error || 'Registration failed', 'error');
+    btn.disabled = false; btn.textContent = 'Create Account';
+  }
+});
+</script>
+{% endblock %}
